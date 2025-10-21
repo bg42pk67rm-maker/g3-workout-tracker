@@ -1,0 +1,9 @@
+{
+  "name": "G3 Workout Tracker",
+  "short_name": "G3Tracker",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#0f172a",
+  "icons": []
+}

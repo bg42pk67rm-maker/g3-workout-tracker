@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G3 Workout Tracker</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a"/>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>G3 Workout Tracker</h1>
+    <div class="header-actions">
+      <button id="exportBtn" class="btn small">Export</button>
+      <label class="btn small file-label">
+        Import <input type="file" id="importFile" accept=".json" hidden>
+      </label>
+      <button id="weeklyPdfBtn" class="btn small">Weekly PDF</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="log">Log</button>
+    <button class="tab" data-tab="history">History</button>
+    <button class="tab" data-tab="library">Movement Library</button>
+    <button class="tab" data-tab="settings">Settings</button>
+  </nav>
+
+  <main>
+    <!-- LOG TAB -->
+    <section id="log" class="tab-panel active">
+      <div class="controls">
+        <label>Day
+          <select id="daySelect"></select>
+        </label>
+        <label>Week
+          <select id="weekSelect"></select>
+        </label>
+        <label>Date
+          <input type="date" id="sessionDate">
+        </label>
+        <button id="newSessionBtn" class="btn">New Session</button>
+        <button id="saveSessionBtn" class="btn primary">Save Session</button>
+      </div>
+      <div id="sessionInfo" class="session-info"></div>
+      <div id="exerciseList"></div>
+      <div class="add-ex-card card">
+        <h3>Add a custom exercise to this day</h3>
+        <div class="add-ex-row">
+          <input id="newExerciseName" placeholder="e.g. Dumbbell Fly">
+          <button id="addExerciseBtn" class="btn">Add</button>
+        </div>
+        <small class="help">Custom exercises are saved on this device and appear in History & Library.</small>
+      </div>
+    </section>
+
+    <!-- HISTORY TAB -->
+    <section id="history" class="tab-panel">
+      <div class="controls">
+        <label>Exercise
+          <select id="historyExerciseSelect"></select>
+        </label>
+        <label>Metric
+          <select id="historyMetricSelect">
+            <option value="top_set_weight">Top Set (Weight)</option>
+            <option value="top_set_reps">Top Set (Reps)</option>
+            <option value="volume">Total Volume (kg)</option>
+          </select>
+        </label>
+      </div>
+      <div id="historyTableWrap"></div>
+      <div class="card">
+        <h3>Progress Chart</h3>
+        <canvas id="progressCanvas" width="1000" height="360"></canvas>
+        <div class="help">Line shows weekly progress. Enter sets like "60x8".</div>
+      </div>
+    </section>
+
+    <!-- LIBRARY TAB -->
+    <section id="library" class="tab-panel">
+      <div id="libraryWrap"></div>
+    </section>
+
+    <!-- SETTINGS TAB -->
+    <section id="settings" class="tab-panel">
+      <div class="settings-card">
+        <h3>Units</h3>
+        <label class="switch">
+          <input type="checkbox" id="unitToggle">
+          <span class="slider"></span>
+        </label>
+        <span id="unitLabel">kg</span>
+      </div>
+      <div class="settings-card">
+        <h3>Program</h3>
+        <p>10-week plan. Push/Pull/Legs/Upper/Lower+Arms with core finishers on Day 1, 3, 5.</p>
+      </div>
+      <div class="settings-card">
+        <h3>Data</h3>
+        <button id="clearDataBtn" class="btn danger">Clear All Data</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <small>Force USA Monster G3 • 10-week tracker • Offline-ready</small>
+  </footer>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('service-worker.js');
+      });
+    }
+  </script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>G3 Workout Tracker — Single File</title>
+<style>
+/* Minimal styles inline for single-file use */
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Arial,sans-serif;background:#0b1020;color:#e5e7eb}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:#0f172a}
+h1{font-size:1.05rem;margin:0}
+.btn{background:#1f2937;border:1px solid #2d3748;color:#e5e7eb;padding:.45rem .6rem;border-radius:.5rem;cursor:pointer;font-size:.9rem}
+.tabs{display:flex;border-bottom:1px solid #111;background:#0f172a}
+.tab{flex:1;padding:.65rem;border:none;background:transparent;color:#94a3b8;cursor:pointer}
+.tab.active{color:#e5e7eb;border-bottom:2px solid #22c55e}
+main{padding:14px}
+.controls{display:flex;flex-wrap:wrap;gap:.6rem;align-items:end;margin-bottom:12px}
+.controls label{display:flex;flex-direction:column;font-size:.85rem;color:#94a3b8}
+.controls input,.controls select{padding:.45rem;border-radius:.4rem;border:1px solid #334155;background:#0b1220;color:#e5e7eb}
+.card{background:#111827;border:1px solid #0b1220;border-radius:.8rem;padding:12px;margin-bottom:10px}
+.exercise-row{display:grid;grid-template-columns:220px repeat(5,1fr);gap:8px;align-items:center;margin-bottom:8px}
+.exercise-row input{width:100%;padding:.4rem;border-radius:.4rem;border:1px solid #334155;background:#0b1220;color:#e5e7eb;text-align:center}
+.badge{display:inline-block;padding:.15rem .45rem;border-radius:.4rem;background:#0f172a;border:1px solid #1f2937;color:#cbd5e1;font-size:.75rem}
+.table{width:100%;border-collapse:collapse}
+.table th,.table td{border:1px solid #1f2937;padding:6px 8px;text-align:center;font-size:.9rem}
+.table th{background:#0f172a;color:#cbd5e1}
+.core{font-size:.85rem;color:#93c5fd}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>G3 Workout Tracker — Single File</h1>
+  <div>
+    <button id="exportBtn" class="btn">Export</button>
+    <label class="btn">Import <input id="importFile" type="file" accept=".json" style="display:none"></label>
+    <button id="weeklyPdfBtn" class="btn">Weekly PDF</button>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="log">Log</button>
+  <button class="tab" data-tab="history">History</button>
+</nav>
+
+<main>
+  <section id="log" class="tab-panel">
+    <div class="controls">
+      <label>Day <select id="daySelect"></select></label>
+      <label>Week <select id="weekSelect"></select></label>
+      <label>Date <input type="date" id="sessionDate"></label>
+      <button id="newSessionBtn" class="btn">New Session</button>
+      <button id="saveSessionBtn" class="btn">Save Session</button>
+    </div>
+    <div id="sessionInfo" class="session-info"></div>
+    <div id="exerciseList"></div>
+  </section>
+
+  <section id="history" class="tab-panel hidden">
+    <div class="controls">
+      <label>Exercise <select id="historyExerciseSelect"></select></label>
+      <label>Metric <select id="historyMetricSelect">
+        <option value="top_set_weight">Top Set (Weight)</option>
+        <option value="top_set_reps">Top Set (Reps)</option>
+        <option value="volume">Total Volume (kg)</option>
+      </select></label>
+    </div>
+    <div id="historyTableWrap"></div>
+    <div class="card">
+      <h3>Progress Chart</h3>
+      <canvas id="progressCanvas" width="1000" height="360"></canvas>
+    </div>
+  </section>
+</main>
+
+<script>
+/* Single-file app JS (subset of full app) */
+const DATA_KEY='g3_tracker_data_v2';
+const PROGRAM={weeks:10,days:[
+  {key:'day1',title:'Day 1 – Push',exercises:[
+    {id:'bench',name:'Barbell Bench Press'},
+    {id:'incline_db',name:'Incline Dumbbell Press (30–40°)'},
+    {id:'ohp',name:'Standing Shoulder Press (Smith or Barbell)'},
+    {id:'lat_raise',name:'Cable Lateral Raise'},
+    {id:'tri_push',name:'Cable Triceps Push-down'},
+    {id:'oh_db_ext',name:'Overhead Dumbbell Extension'}],
+    core:'Cable Crunch ×15 • Hanging Leg Raise ×12–15 • Plank ×45 s'},
+  {key:'day2',title:'Day 2 – Pull',exercises:[
+    {id:'deadlift',name:'Deadlift'},
+    {id:'lat_pulldown',name:'Lat Pulldown'},
+    {id:'row',name:'Seated Cable Row'},
+    {id:'face_pull',name:'Face Pull'},
+    {id:'curl',name:'Barbell or Dumbbell Curl'},
+    {id:'incline_curl',name:'Incline Dumbbell Curl'}],core:null},
+  {key:'day3',title:'Day 3 – Legs + Core',exercises:[
+    {id:'squat',name:'Squat'},{id:'rdl',name:'Romanian Deadlift'},
+    {id:'lunge',name:'Walking Dumbbell Lunge'},{id:'leg_ext',name:'Leg Extension'},
+    {id:'leg_curl',name:'Leg Curl'},{id:'calf',name:'Standing Calf Raise'}],
+    core:'Ab-Wheel Roll-out ×10 • Hanging Knee Raise ×12–15 • Pallof Press ×12/side'},
+  {key:'day4',title:'Day 4 – Upper (Strength Mix)',exercises:[
+    {id:'inc_bar_press',name:'Incline Barbell Press'},
+    {id:'bor',name:'Bent-Over Barbell Row'},
+    {id:'seat_db_press',name:'Seated Dumbbell Press'},
+    {id:'pullup',name:'Weighted Pull-up / Lat Pulldown'},
+    {id:'cg_bench',name:'Close-Grip Bench • superset • Barbell Curl'}],core:null},
+  {key:'day5',title:'Day 5 – Lower + Arms + Core',exercises:[
+    {id:'front_squat',name:'Front Squat (Smith or Barbell)'},
+    {id:'db_rdl',name:'Dumbbell Romanian Deadlift'},{id:'hammer',name:'Hammer Curl'},
+    {id:'oh_cable_tri',name:'Overhead Cable Triceps Extension'},
+    {id:'seated_calf',name:'Seated Calf Raise'}],
+    core:'Weighted Decline Sit-up ×12 • Cable Woodchop ×12/side • Plank to Push-up ×10'}
+]};
+const $=q=>document.querySelector(q); const $$=q=>[...document.querySelectorAll(q)];
+function getData(){const r=localStorage.getItem(DATA_KEY);return r?JSON.parse(r):{sessions:{}}}
+function setData(d){localStorage.setItem(DATA_KEY,JSON.stringify(d))}
+function initSelectors(){ $('#daySelect').innerHTML=PROGRAM.days.map(d=>`<option value="${d.key}">${d.title}</option>`).join(''); $('#weekSelect').innerHTML=Array.from({length:PROGRAM.weeks},(_,i)=>`<option value="${i+1}">Week ${i+1}</option>`).join(''); $('#sessionDate').value=new Date().toISOString().slice(0,10);}
+function renderSession(){const dayKey=$('#daySelect').value; const week=$('#weekSelect').value; const date=$('#sessionDate').value; const day=PROGRAM.days.find(d=>d.key===dayKey); $('#sessionInfo').innerHTML=`<span class="badge">${day.title}</span> <span class="badge">Week ${week}</span> <span class="badge">${date}</span>`; const wrap=$('#exerciseList'); wrap.innerHTML=''; const head=document.createElement('div'); head.className='exercise-row card'; head.innerHTML='<div class="name">Exercise</div><div>Set 1</div><div>Set 2</div><div>Set 3</div><div>Set 4</div><div>Notes</div>'; wrap.appendChild(head); const data=getData(); const sid=`${dayKey}-w${week}`; const s=(data.sessions[sid] ||= {date, entries:{}}); day.exercises.forEach(ex=>{const en=(s.entries[ex.id] ||= {sets:["","","",""], notes:""}); const row=document.createElement('div'); row.className='exercise-row card'; row.innerHTML=`<div class="name">${ex.name}</div>${en.sets.map((v,i)=>`<input data-ex="${ex.id}" data-set="${i}" placeholder="60x8" value="${v}">`).join('')}<input data-ex="${ex.id}" data-notes placeholder="notes" value="${en.notes||''}">`; wrap.appendChild(row);}); if(day.core){const core=document.createElement('div'); core.className='card'; core.innerHTML=`<div class="core"><b>Core Finisher:</b> ${day.core}</div>`; wrap.appendChild(core);} $$('#exerciseList input').forEach(inp=>{inp.addEventListener('input',e=>{const ex=e.target.getAttribute('data-ex'); const setIdx=e.target.getAttribute('data-set'); const isNotes=e.target.hasAttribute('data-notes'); const d=getData(); const s=(d.sessions[sid] ||= {date, entries:{}}); const en=(s.entries[ex] ||= {sets:["","","",""], notes:""}); if(isNotes){en.notes=e.target.value}else{en.sets[Number(setIdx)]=e.target.value} setData(d);});});}
+function newSession(){const d=getData(); const sid=`${$('#daySelect').value}-w${$('#weekSelect').value}`; d.sessions[sid]={date:$('#sessionDate').value, entries:{}}; setData(d); renderSession();}
+function saveSession(){const d=getData(); const sid=`${$('#daySelect').value}-w${$('#weekSelect').value}`; (d.sessions[sid] ||= {date:$('#sessionDate').value, entries:{}}).date=$('#sessionDate').value; setData(d); alert('Saved');}
+function exportData(){const blob=new Blob([JSON.stringify(getData(),null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='g3_workout_data.json'; a.click(); URL.revokeObjectURL(url);}
+function importData(file){const r=new FileReader(); r.onload=e=>{try{const obj=JSON.parse(e.target.result); setData(obj); alert('Import OK'); renderSession(); renderHistoryTable(); }catch(err){alert('Import failed:'+err.message)}}; r.readAsText(file);}
+function computeHistoryRows(exId){const data=getData(); const rows=[]; for(let w=1; w<=PROGRAM.weeks; w++){const sidList=PROGRAM.days.map(d=>`${d.key}-w${w}`); let topW=0, topR=0, vol=0, date=''; sidList.forEach(sid=>{const s=data.sessions[sid]; if(!s) return; date=s.date||date; const en=s.entries?.[exId]; if(!en) return; en.sets.forEach(str=>{if(!str) return; const m=/([0-9]*\.?[0-9]+)\s*[xX]\s*([0-9]+)/.exec(str.trim()); if(m){const w=parseFloat(m[1]); const r=parseInt(m[2],10); if(w>topW){topW=w; topR=r;} vol += w*r;}});}); rows.push({week:w,date,top_set_weight:topW,top_set_reps:topR,volume:Math.round(vol)});} return rows;}
+function populateHistorySelect(){const sel=$('#historyExerciseSelect'); const names=new Map(); PROGRAM.days.forEach(d=>d.exercises.forEach(e=>names.set(e.id,e.name))); sel.innerHTML=[...names.entries()].map(([id,n])=>`<option value="${id}">${n}</option>`).join('');}
+function renderHistoryTable(){const exId=$('#historyExerciseSelect').value; const metric=$('#historyMetricSelect').value; const rows=computeHistoryRows(exId); let html='<div class="card"><table class="table"><thead><tr><th>Week</th><th>Date</th><th>Top W</th><th>Top R</th><th>Volume</th></tr></thead><tbody>'; rows.forEach(r=>{html+=`<tr><td>${r.week}</td><td>${r.date||''}</td><td>${r.top_set_weight||''}</td><td>${r.top_set_reps||''}</td><td>${r.volume||''}</td></tr>`}); html+='</tbody></table></div>'; $('#historyTableWrap').innerHTML=html; drawLineChart('progressCanvas', rows.map(r=>r[metric]));}
+function drawLineChart(id, values){const c=document.getElementById(id); const ctx=c.getContext('2d'); const W=c.width, H=c.height; ctx.clearRect(0,0,W,H); const pad=40; ctx.strokeStyle='#1f2937'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(pad,pad); ctx.lineTo(pad,H-pad); ctx.lineTo(W-pad,H-pad); ctx.stroke(); if(values.every(v=>!v||v===0)){ctx.fillStyle='#94a3b8'; ctx.fillText('No data yet', pad+10, H/2); return;} const maxV=Math.max(...values.map(v=>v||0))||1; const minV=0; const n=values.length; const xStep=(W-pad*2)/Math.max(1,(n-1)); ctx.fillStyle='#94a3b8'; ctx.font='12px system-ui'; for(let i=0;i<=4;i++){const yVal=minV+(maxV-minV)*(i/4); const y=H-pad-((yVal-minV)/(maxV-minV))*(H-pad*2); ctx.fillText(String(Math.round(yVal)),6,y+4);} ctx.strokeStyle='#60a5fa'; ctx.lineWidth=2; ctx.beginPath(); values.forEach((v,i)=>{const x=pad+i*xStep; const y=H-pad-(((v||0)-minV)/(maxV-minV))*(H-pad*2); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); ctx.fillStyle='#22c55e'; ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill();}); ctx.stroke();}
+function openWeeklySummary(){const data=getData(); const w=$('#weekSelect').value; let html=`<html><head><meta charset='utf-8'><title>Week ${w} Summary</title><style>body{font-family:system-ui;padding:16px} table{border-collapse:collapse;width:100%} th,td{border:1px solid #ccc;padding:6px 8px;font-size:12px;text-align:center} th{background:#eee}</style></head><body><h1>Week ${w} — Session Summary</h1>`; PROGRAM.days.forEach(day=>{html+=`<h3>${day.title}</h3><table><thead><tr><th>Exercise</th><th>Set1</th><th>Set2</th><th>Set3</th><th>Set4</th><th>Notes</th></tr></thead><tbody>`; const sid=`${day.key}-w${w}`; const s=data.sessions[sid]||{entries:{}}; day.exercises.forEach(ex=>{const en=s.entries?.[ex.id]||{sets:["","","",""],notes:""}; html+=`<tr><td>${ex.name}</td>${en.sets.map(v=>`<td>${v||''}</td>`).join('')}<td>${en.notes||''}</td></tr>`;}); html+='</tbody></table>'; if(day.core) html+=`<p><small><b>Core:</b> ${day.core}</small></p>`;}); html+="<script>window.onload=()=>window.print()</script></body></html>"; const win=window.open('','_blank'); win.document.write(html); win.document.close();}
+function initTabs(){$$('.tab').forEach(b=>b.addEventListener('click',()=>{ $$('.tab').forEach(x=>x.classList.remove('active')); b.classList.add('active'); $$('.tab-panel').forEach(p=>p.classList.add('hidden')); document.getElementById(b.getAttribute('data-tab')).classList.remove('hidden'); if(b.getAttribute('data-tab')==='history'){ renderHistoryTable(); }}));}
+document.addEventListener('DOMContentLoaded',()=>{initSelectors(); renderSession(); populateHistorySelect(); renderHistoryTable(); initTabs(); $('#daySelect').addEventListener('change',renderSession); $('#weekSelect').addEventListener('change',renderSession); $('#sessionDate').addEventListener('change',()=>{const d=getData(); const sid=`${$('#daySelect').value}-w${$('#weekSelect').value}`; if(d.sessions[sid]){d.sessions[sid].date=$('#sessionDate').value; setData(d);}}); $('#newSessionBtn').addEventListener('click',newSession); $('#saveSessionBtn').addEventListener('click',saveSession); $('#exportBtn').addEventListener('click',exportData); $('#importFile').addEventListener('change',e=>{const f=e.target.files[0]; if(f) importData(f)}); $('#weeklyPdfBtn').addEventListener('click',openWeeklySummary);});
+</script>
+</body></html>
